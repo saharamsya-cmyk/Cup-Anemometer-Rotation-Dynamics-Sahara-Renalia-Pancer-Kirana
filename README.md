@@ -116,8 +116,3 @@ Setelah menjalankan ulang `anemometer.py`, salin gambar terbaru ke `paper/figs/`
 ## Penulis
 
 Sahara, Renalia Sahda Susanto, Pancer Kirana Condrio Wilah — Departemen Teknik Instrumentasi, ITS.
-
-## Penggunaan AI
-
-Asisten AI (Claude) dipakai untuk membantu menulis kode ini. Penulis bertanggung jawab memeriksa
-kesesuaian angka dengan sumber dan menguasai penurunan model serta interpretasi hasil.
