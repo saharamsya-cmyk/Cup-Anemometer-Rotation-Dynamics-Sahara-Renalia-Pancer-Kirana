@@ -1,0 +1,490 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+
+% ---------- Paket ----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}   % Times-like
+\usepackage[english]{babel}
+\usepackage[a4paper,top=2cm,bottom=2.2cm,left=1.8cm,right=1.8cm,columnsep=0.7cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array,tabularx}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+
+\sisetup{output-decimal-marker={,},group-separator={\,},range-phrase={--},
+         range-units=single}
+\addto\captionsenglish{\renewcommand{\tablename}{Tabel}\renewcommand{\figurename}{Gambar}}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{nosep,leftmargin=1.4em}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.2ex plus .3ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.0ex plus .3ex}{0.5ex}
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{1.2em}
+\renewcommand{\arraystretch}{1.1}
+
+% ---------- Makro ----------
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\wss}{\omega_{\mathrm{ss}}}
+\newcommand{\Umin}{U_{\min}}
+\newcommand{\cdone}{c_{d1}}
+\newcommand{\cdtwo}{c_{d2}}
+
+\begin{document}
+
+% ---------- Judul dan abstrak ----------
+\twocolumn[
+\begin{@twocolumnfalse}
+\begin{center}
+{\LARGE\bfseries Dinamika Rotasi Anemometer Cup: Model Torsi Angin--Gesekan Bearing, Simulasi Numerik, dan Implikasinya pada Pengukuran Kecepatan Angin\par}
+\vspace{1.2em}
+{\large Sahara$^{1}$, Renalia Sahda Susanto$^{1}$, Pancer Kirana Condrio Wilah$^{1}$}\par\vspace{0.4em}
+{\small $^{1}$Departemen Teknik Instrumentasi, Institut Teknologi Sepuluh Nopember\\
+\texttt{saharamsya@gmail.com}}
+\end{center}
+\vspace{0.6em}
+
+\noindent\begin{minipage}{\textwidth}
+\small
+\begin{center}\textbf{Abstrak}\end{center}\vspace{-0.3em}
+Anemometer cup mengubah kecepatan angin menjadi kecepatan sudut rotor. Paper ini memodelkan dinamika rotasinya dengan persamaan $I\,\dd\omega/\dd t=\tau_{\text{angin}}-\tau_{\text{gesek}}$ memakai model dua mangkuk (\emph{drag}), lalu menyelesaikannya secara analitik dan numerik. Parameter geometri, inersia, dan kalibrasi diambil dari rotor Thies Compact pada laporan Ris{\o}-R-1555 \cite{dahlberg}, sedangkan struktur model dan faktor anemometer mengikuti Pindado dkk.\ \cite{pindado2012}. Tanpa gesekan, persamaan menjadi persamaan Riccati dengan solusi tertutup, sehingga konstanta waktu respons dapat diturunkan: $\tau=L/U$ dengan konstanta jarak $L=I/(2\rho SR^2\sqrt{c_{d1}c_{d2}})\approx\SI{5.3}{m}$. Solver numerik cocok dengan solusi analitik hingga galat relatif \num{1.9e-10}, dan skema RK4 manual menunjukkan orde konvergensi mendekati 4. Eksperimen numerik memvariasikan inersia, jari-jari, dan gesekan Coulomb. Hasilnya: respons naik angin sekitar tiga kali lebih cepat daripada respons turun angin (\SI{0.65}{s} lawan \SI{1.95}{s}), dan asimetri ini sebagian besar berasal dari $\tau\propto 1/U$; gesekan menimbulkan \emph{threshold} serta bias negatif yang membesar pada angin lemah. Gesekan diestimasi sebagai batas atas dari offset kalibrasi, sehingga hasil \emph{threshold} bersifat konservatif.
+
+\smallskip\noindent\textbf{Kata kunci:} anemometer cup, dinamika rotasi, torsi, momen inersia, gesekan bearing, konstanta jarak, instrumentasi.
+
+\bigskip
+\begin{center}\textbf{Abstract}\end{center}\vspace{-0.3em}
+\sisetup{output-decimal-marker={.}}
+The cup anemometer converts wind speed into rotor angular velocity. This paper models its rotational dynamics with $I\,\dd\omega/\dd t=\tau_{\text{wind}}-\tau_{\text{friction}}$ using a two-cup drag model, then solves it analytically and numerically. Geometry, inertia, and calibration parameters are taken from the Thies Compact rotor in Ris{\o}-R-1555 \cite{dahlberg}, while the model structure and anemometer factor follow Pindado et al.\ \cite{pindado2012}. Without friction the equation reduces to a Riccati equation with a closed-form solution, giving a time constant $\tau=L/U$ with distance constant $L=I/(2\rho SR^2\sqrt{c_{d1}c_{d2}})\approx\SI{5.3}{m}$. The numerical solver agrees with the analytical solution to a relative error of \num{1.9e-10}, and a manual RK4 scheme shows a convergence order close to 4. Response to increasing wind is about three times faster than to decreasing wind (\SI{0.65}{s} vs \SI{1.95}{s}), largely because $\tau\propto 1/U$. Friction produces a threshold and a negative bias that grows at low wind speeds; friction is estimated as an upper bound from the calibration offset.
+\end{minipage}
+\vspace{1.2em}
+\end{@twocolumnfalse}
+]
+
+% =====================================================
+\section{Pendahuluan dan Rumusan Kasus}
+Anemometer cup adalah sensor kecepatan angin yang paling umum. Mangkuk yang cekung menghadap angin mendapat gaya \emph{drag} lebih besar daripada mangkuk yang cembung, sehingga muncul torsi netto yang memutar rotor. Rotor berhenti mempercepat diri ketika torsi angin seimbang dengan torsi lawan. Karena rotor punya momen inersia, ia tidak mengikuti perubahan angin seketika; karena bearing punya gesekan, ia tidak berputar sama sekali di bawah angin tertentu.
+
+\medskip\noindent\textbf{Kasus.} Anemometer cup tiga mangkuk (Thies Compact) dengan sensor pulsa 11 pulsa per putaran.
+
+\medskip\noindent\textbf{Pertanyaan terukur.}
+\begin{enumerate}
+\item Berapa konstanta waktu respons dan konstanta jarak rotor, dan bagaimana nilainya bergantung pada momen inersia dan jari-jari putar?
+\item Berapa \emph{threshold} kecepatan angin dan bias pengukuran akibat gesekan bearing?
+\item Apakah respons terhadap kenaikan dan penurunan angin sama cepat?
+\item Apa konsekuensinya bagi pemilihan resolusi dan waktu cacah sensor pulsa?
+\end{enumerate}
+
+\medskip\noindent\textbf{Cakupan.} Model hanya untuk angin horizontal, seragam, tanpa turbulensi, pada massa jenis udara standar. Torsi dari momen aerodinamik mangkuk diabaikan, sebagaimana Pindado dkk.\ yang menyatakan kontribusinya jauh lebih kecil daripada gaya normal \cite{pindado2012}.
+
+% =====================================================
+\section{Sumber dan Parameter}
+Persamaan gerak anemometer cup ditulis \cite{pindado2012} sebagai $I\,\dd\omega/\dd t=Q_A+Q_f$, dengan $I$ momen inersia rotor, $Q_A$ torsi aerodinamik, dan $Q_f$ torsi gesek. Model dua mangkuk dan faktor anemometer $K$ berasal dari analisis klasik yang dirangkum di \cite{pindado2012}, yang merujuk data \emph{drag} mangkuk Brevoort dan Joyner (NACA TN~489 dan TN~513). Bentuk torsi gesek yang umum dipakai adalah polinomial $B_0+B_1\omega+B_2\omega^2$ yang bergantung suhu \cite{pindado2014}; paper ini memakai suku Coulomb ($B_0$) saja.
+
+\begin{table*}[t]
+\centering\small
+\caption{Parameter simulasi}\label{tab:param}
+\begin{tabular}{@{}llccp{6.2cm}@{}}
+\toprule
+Parameter & Simbol & Nilai & Satuan & Status / asal \\
+\midrule
+Jari-jari putar mangkuk & $R$ & \num{0.0448} & m & Sumber \cite{dahlberg} \\
+Luas mangkuk & $S$ & \num{0.00155} & m$^2$ & Sumber \cite{dahlberg} \\
+Momen inersia rotor & $I$ & \num{29.3e-6} & kg\,m$^2$ & Sumber \cite{dahlberg} \\
+Pulsa per putaran & $N_p$ & 11 & -- & Sumber \cite{dahlberg} \\
+Slope kalibrasi & $A$ & \num{0.080464} & m/s per Hz & Sumber \cite{dahlberg} \\
+Offset kalibrasi & $B$ & \num{0.32} & m/s & Sumber \cite{dahlberg} \\
+Massa jenis udara & $\rho$ & \num{1.225} & kg/m$^3$ & Atmosfer standar \\
+Koefisien \emph{drag} sisi cekung & $c_{d1}$ & \num{1.4} & -- & \textbf{Asumsi} (tidak ditemukan di sumber yang terbaca); sensitivitas di Bagian~\ref{sec:batasan} \\
+Rasio \emph{drag} & $c_{d2}/c_{d1}$ & \num{0.268} & -- & Turunan dari $K$, Pers.~\eqref{eq:K} \\
+Faktor anemometer & $K$ & \num{3.144} & -- & Turunan dari $A$, $N_p$, $R$ \\
+Gesek Coulomb & $f_0$ & \num{5.03e-5} & N\,m & Estimasi batas atas (Bagian~\ref{sec:gesek}) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Faktor anemometer dihitung dari kalibrasi: $A_r=AN_p=\SI{0.885}{m}$ per putaran, sehingga $K=A_r/(2\pi R)=\num{3.144}$. Nilai ini berada dalam rentang 2,5 sampai 3,5 yang dilaporkan untuk anemometer komersial \cite{pindado2012}. Dari $K$, rasio \emph{drag} diperoleh dari hubungan
+\begin{equation}
+K=\frac{1+\sqrt r}{1-\sqrt r},\qquad r=\frac{c_{d2}}{c_{d1}},
+\label{eq:K}
+\end{equation}
+\cite{pindado2012}, sehingga $\sqrt r=(K-1)/(K+1)$ dan $r=\num{0.268}$. Satu-satunya nilai absolut \emph{drag} yang tidak punya sumber terbaca adalah $c_{d1}$; ia diasumsikan 1,4 dan pengaruhnya dibahas di Bagian~\ref{sec:batasan}.
+
+% =====================================================
+\section{Model Fisis dan Penurunan}
+
+\subsection{Diagram benda bebas dan asumsi}
+Rotor diwakili dua mangkuk berlawanan pada jari-jari $R$ dari sumbu (model dua mangkuk). Angin berkecepatan $U$ bertiup tegak lurus lengan. Mangkuk cekung bergerak searah angin dengan kecepatan relatif $(U-R\omega)$ dan koefisien \emph{drag} $c_{d1}$. Mangkuk cembung bergerak melawan angin dengan kecepatan relatif $(U+R\omega)$ dan koefisien \emph{drag} $c_{d2}$, dengan $c_{d2}<c_{d1}$. Gaya \emph{drag} tiap mangkuk adalah $F=\tfrac12\rho S c_d v_{\mathrm{rel}}^2$, bekerja pada lengan $R$ terhadap sumbu (Gambar~\ref{fig:fbd}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.92,>=Stealth]
+  % sumbu rotor
+  \fill (0,0) circle (2.2pt);
+  \draw (0,0) circle (4.5pt);
+  \node[font=\scriptsize,anchor=south west] at (0.12,0.12) {sumbu $z$};
+  % lengan
+  \draw[thick] (0,-1.5) -- (0,1.5);
+  % mangkuk 1 (cekung menghadap angin) bawah; mangkuk 2 (cembung menghadap angin) atas
+  \draw[very thick] (0,-1.9) arc (-90:90:0.4);   % membuka ke kiri = cekung menghadap angin
+  \draw[very thick] (0,1.1) arc (270:90:0.4);    % menonjol ke kiri = cembung menghadap angin
+  % angin
+  \foreach \y in {-1.5,-0.5,0.5,1.5}
+     \draw[->,blue!60!black] (-3.0,\y) -- (-1.2,\y);
+  \node[blue!60!black,font=\small] at (-2.1,2.15) {angin $U$};
+  % gaya drag
+  \draw[->,very thick,red!70!black] (0.5,-1.5) -- (2.5,-1.5) node[right,font=\small] {$F_1$};
+  \draw[->,very thick,red!70!black] (0.5,1.5) -- (1.45,1.5) node[right,font=\small] {$F_2$};
+  % label mangkuk
+  \node[font=\scriptsize,anchor=west] at (0.55,-2.05) {mangkuk 1: $c_{d1}$, $U-R\omega$};
+  \node[font=\scriptsize,anchor=west] at (0.55,2.05) {mangkuk 2: $c_{d2}$, $U+R\omega$};
+  % jari-jari
+  \draw[<->] (-0.9,0) -- (-0.9,1.5) node[midway,left,font=\small] {$R$};
+  \draw[<->] (-0.9,0) -- (-0.9,-1.5) node[midway,left,font=\small] {$R$};
+  % omega
+  \draw[->,thick,green!40!black] (0.0,-0.75) arc (-90:30:0.75);
+  \draw[->,thick,green!40!black,opacity=0] (0,0) -- (0,0);
+  \node[green!40!black,font=\small] at (0.95,-0.55) {$\omega$};
+\end{tikzpicture}
+\caption{Diagram benda bebas rotor dua mangkuk (tampak atas). $F_1=\tfrac12\rho S c_{d1}(U-R\omega)^2$ memberi torsi $+F_1R$ (searah $\omega$), $F_2=\tfrac12\rho S c_{d2}(U+R\omega)^2$ memberi torsi $-F_2R$ (menghambat), dan gesek bearing memberi torsi $-Q_f$ yang melawan $\omega$.}
+\label{fig:fbd}
+\end{figure}
+
+Asumsi: (i) $U$ konstan dan seragam; (ii) gaya hanya \emph{drag} kuadratik pada kecepatan relatif; (iii) torsi momen aerodinamik mangkuk diabaikan; (iv) rotor kaku dengan inersia $I$ konstan; (v) gesek bearing berupa Coulomb $f_0$ (opsional ditambah viskos $f_1\omega$).
+
+\subsection{Persamaan gerak}
+Torsi aerodinamik netto adalah selisih torsi kedua mangkuk:
+\begin{equation}
+Q_A=\tfrac12\rho S R\left[c_{d1}(U-R\omega)^2-c_{d2}(U+R\omega)^2\right].
+\label{eq:QA}
+\end{equation}
+Satuannya: $\mathrm{kg/m^3\cdot m^2\cdot m\cdot m^2/s^2=kg\cdot m^2/s^2=N\cdot m}$. Persamaan gerak rotasi:
+\begin{equation}
+I\frac{\dd\omega}{\dd t}=Q_A(\omega)-Q_f(\omega).
+\label{eq:gerak}
+\end{equation}
+Berlaku selama $R\omega<U$ (mangkuk cekung masih didorong angin) dan $\omega\ge0$.
+
+\subsection{Kasus tanpa gesek: solusi tertutup}
+Menguraikan kuadrat pada $Q_A$ memberi persamaan kuadrat dalam $\omega$:
+\begin{equation}
+\frac{\dd\omega}{\dd t}=\alpha-\beta\omega+\gamma\omega^2
+\label{eq:riccati}
+\end{equation}
+dengan
+\begin{itemize}
+\item $\alpha=aU^2$, $a=\dfrac{\rho SR(c_{d1}-c_{d2})}{2I}$ (satuan m$^{-2}$), sehingga $\alpha$ dalam rad/s$^2$;
+\item $\beta=\dfrac{\rho SR^2U(c_{d1}+c_{d2})}{I}$ (satuan s$^{-1}$);
+\item $\gamma=aR^2$ (tak berdimensi).
+\end{itemize}
+Karena $\alpha,\beta,\gamma$ konstan untuk $U$ konstan, persamaan ini dapat dipisah variabel. Akar-akar $\gamma\omega^2-\beta\omega+\alpha=0$ adalah
+\begin{equation}
+\omega_{1,2}=\frac{\beta\mp\sqrt{\beta^2-4\alpha\gamma}}{2\gamma}.
+\label{eq:akar}
+\end{equation}
+Diskriminannya positif karena
+\begin{equation}
+\beta^2-4\alpha\gamma=\left(\frac{\rho SR^2U}{I}\right)^2 4c_{d1}c_{d2}>0
+\label{eq:diskr}
+\end{equation}
+sehingga $\dd\omega/\dd t=\gamma(\omega-\omega_1)(\omega-\omega_2)$. Dengan $\omega(0)=0<\omega_1$, solusinya
+\begin{equation}
+\omega(t)=\omega_1\,\frac{1-e^{-\lambda t}}{1-Ce^{-\lambda t}},\quad C=\frac{\omega_1}{\omega_2},\quad \lambda=\sqrt{\beta^2-4\alpha\gamma}.
+\label{eq:sol}
+\end{equation}
+$\omega_1$ adalah titik setimbang stabil dan $\omega_2$ tidak stabil. Beberapa hasil penting:
+\begin{itemize}
+\item \textbf{Kecepatan sudut tunak:} $\wss=\omega_1$. Dari kondisi seimbang $c_{d1}(U-R\omega)^2=c_{d2}(U+R\omega)^2$ diperoleh $U/(R\wss)=(1+\sqrt r)/(1-\sqrt r)=K$, sama dengan Pers.~\eqref{eq:K} dan hasil di \cite{pindado2012}. Ini memeriksa konsistensi model dengan literatur.
+\item \textbf{Konstanta waktu:}
+\begin{equation}
+\tau=\frac1\lambda=\frac{I}{2\rho SR^2U\sqrt{c_{d1}c_{d2}}}.
+\label{eq:tau}
+\end{equation}
+\item \textbf{Konstanta jarak:}
+\begin{equation}
+L=U\tau=\frac{I}{2\rho SR^2\sqrt{c_{d1}c_{d2}}}.
+\label{eq:L}
+\end{equation}
+\end{itemize}
+Nilai $L$ hanya bergantung pada rotor, tidak pada $U$. Artinya rotor merespons setelah angin menempuh jarak tertentu, bukan setelah waktu tertentu: pada angin lemah respons makin lambat.
+
+Dengan parameter Tabel~\ref{tab:param}: $L=\SI{5.31}{m}$, sehingga $\tau=\SI{1.06}{s}$ pada $U=\SI{5}{m/s}$ dan $\wss=\SI{35.49}{rad/s}$ (\SI{339}{rpm}) \textbf{untuk kasus tanpa gesek}.
+
+\medskip\noindent\textbf{Catatan tentang dua nilai $\wss$.} Eksperimen di Bagian~\ref{sec:inersia} dan \ref{sec:radius} dijalankan dengan gesek $f_0$ aktif, sehingga $\wss$ pada $U=\SI{5}{m/s}$ berkurang menjadi \SI{33.7}{rad/s} ($\approx\SI{322}{rpm}$). Selisihnya sekitar 5\%, sama dengan bias \SI{-0.26}{m/s} pada \SI{5}{m/s} di Tabel~\ref{tab:gesek} ($0{,}26/5\approx5\%$). Jadi \SI{35.49}{rad/s} (tanpa gesek, pembanding analitik) dan \SI{33.7}{rad/s} (dengan gesek, eksperimen) adalah dua kasus yang berbeda, bukan inkonsistensi.
+
+\subsection{Kasus dengan gesek}
+Gesek Coulomb dimodelkan $Q_f=f_0\tanh(\omega/\varepsilon)$ dengan $\varepsilon=\SI{e-3}{rad/s}$ agar solver stabil di sekitar $\omega=0$. Rotor baru mulai berputar jika torsi angin pada $\omega=0$ melebihi $f_0$:
+\begin{equation}
+\tfrac12\rho SR(c_{d1}-c_{d2})U^2>f_0\;\Rightarrow\;\Umin=\sqrt{\frac{2f_0}{\rho SR(c_{d1}-c_{d2})}}.
+\label{eq:umin}
+\end{equation}
+Pada kasus ini tidak ada solusi tertutup, sehingga dipakai solusi numerik.
+
+% =====================================================
+\section{Metode Numerik dan Keterulangan}
+Program Python (\texttt{numpy}, \texttt{scipy}, \texttt{matplotlib}) menyelesaikan persamaan dengan \texttt{scipy.integrate.solve\_ivp} (\texttt{rtol}\,$=10^{-9}$, \texttt{atol}\,$=10^{-12}$). Untuk uji konvergensi, ditulis juga integrator RK4 manual dengan langkah $\Delta t$ tetap. $\wss$ dengan gesek dicari dengan \texttt{brentq}. Parameter berada di bagian atas berkas \texttt{anemometer.py} sehingga mudah diubah, dan seluruh hasil keluar sebagai grafik PNG dan \texttt{hasil.json}.
+
+\medskip\noindent\textbf{Menjalankan ulang.} Dari folder proyek: \texttt{pip install numpy scipy matplotlib}, lalu \texttt{python anemometer.py}. Perintah ini menghasilkan ulang semua grafik (Gambar~\ref{fig:verif}--\ref{fig:bias}) dan \texttt{hasil.json} yang menjadi dasar semua tabel.
+
+\medskip\noindent\textbf{Berkas yang dikumpulkan.} \texttt{anemometer.py} (program utama), \texttt{README.md} (instalasi, cara menjalankan, daftar parameter dan keluaran), \texttt{hasil.json}, berkas \texttt{*.png}, paper (PDF), dan slide presentasi.
+
+% =====================================================
+\section{Verifikasi dan Batas Validasi}
+
+\subsection{Pembanding analitik}
+Kasus $U=\SI{5}{m/s}$ tanpa gesek dibandingkan dengan solusi Riccati Bagian~3.3.
+
+\begin{table}[t]
+\centering\small
+\caption{Verifikasi numerik terhadap analitik ($U=\SI{5}{m/s}$, $t=0$--\SI{10}{s})}\label{tab:verif}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Besaran & Nilai \\
+\midrule
+$\wss$ analitik & \SI{35.494}{rad/s} \\
+$\tau$ analitik & \SI{1.061}{s} \\
+$L=U\tau$ & \SI{5.307}{m} \\
+Galat maksimum & \SI{6.9e-9}{rad/s} \\
+Galat relatif & \num{1.9e-10} \\
+$K$ dari simulasi $U/(R\wss)$ & \num{3.1444} (masukan \num{3.144}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nilai $K$ yang dibaca kembali dari simulasi sama dengan $K$ masukan, sehingga hubungan antara \emph{drag} dan faktor anemometer terbukti konsisten.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig/verifikasi.png}
+\caption{Verifikasi numerik: (a) $\omega(t)$ analitik dan numerik pada $U=\SI{5}{m/s}$, (b) galat numerik.}\label{fig:verif}
+\end{figure*}
+
+\subsection{Uji konvergensi}
+\begin{table}[t]
+\centering\small
+\caption{Konvergensi \texttt{solve\_ivp} terhadap toleransi}\label{tab:rtol}
+\begin{tabular}{@{}cc@{}}
+\toprule
+\texttt{rtol} & Galat maks (rad/s) \\
+\midrule
+$10^{-3}$ & \num{5.6e-3} \\
+$10^{-5}$ & \num{6.1e-5} \\
+$10^{-7}$ & \num{6.6e-7} \\
+$10^{-9}$ & \num{6.9e-9} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Galat turun sebanding dengan toleransi. Untuk RK4 manual:
+
+\begin{table}[t]
+\centering\small
+\caption{Konvergensi RK4 terhadap langkah waktu}\label{tab:rk4}
+\begin{tabular}{@{}ccc@{}}
+\toprule
+$\Delta t$ (s) & Galat maks (rad/s) & Orde terukur \\
+\midrule
+0,4 & \num{4.28e-3} & -- \\
+0,2 & \num{2.26e-4} & 4,24 \\
+0,1 & \num{1.30e-5} & 4,12 \\
+0,05 & \num{7.77e-7} & 4,06 \\
+0,025 & \num{4.75e-8} & 4,03 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Orde terukur mendekati 4 seiring $\Delta t$ mengecil, sesuai teori RK4, yang menandakan implementasi benar.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig/konvergensi.png}
+\caption{Uji konvergensi: (a) \texttt{solve\_ivp} terhadap \texttt{rtol}, (b) RK4 manual terhadap $\Delta t$ (garis putus-putus: kemiringan 4).}\label{fig:konv}
+\end{figure*}
+
+\subsection{Batas validasi}
+Verifikasi di atas membuktikan solver menyelesaikan persamaannya dengan benar, \textbf{bukan} bahwa persamaannya sesuai anemometer nyata. Validasi fisis hanya sebagian: (i) $K$ model sama dengan $K$ kalibrasi karena $K$ dipakai untuk menurunkan rasio \emph{drag}; (ii) $K=\num{3.144}$ berada dalam rentang literatur 2,5--3,5 \cite{pindado2012}; (iii) $L=\SI{5.3}{m}$ berorde sama dengan konstanta jarak anemometer yang lazim, tetapi nilai itu belum dibandingkan dengan data pabrikan. Validasi terhadap respons dinamis terukur belum dilakukan dan dicatat sebagai keterbatasan.
+
+% =====================================================
+\section{Eksperimen Numerik dan Analisis}
+Tiga parameter divariasikan ($I$, $R$, $f_0$), masing-masing tiga nilai, dengan satu parameter diubah per eksperimen dan lainnya tetap pada nilai dasar. Kecuali dinyatakan lain, Bagian~\ref{sec:inersia}--\ref{sec:radius} memakai gesek $f_0=\SI{5.03e-5}{N\,m}$ aktif, sehingga $\wss$ dasar adalah \SI{33.7}{rad/s}.
+
+\subsection{Variasi momen inersia}\label{sec:inersia}
+Pada $U=\SI{5}{m/s}$ dan gesek tetap, $I$ divariasikan $0{,}5\times$, $1\times$, dan $2\times$ nilai dasar.
+
+\begin{table}[t]
+\centering\small
+\caption{Pengaruh momen inersia}\label{tab:inersia}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$I$ ($10^{-6}$\,kg\,m$^2$) & $L$ (m) & $\tau$ (s) & $t_{63}$ (s) \\
+\midrule
+14,65 & 2,65 & 0,53 & 0,50 \\
+29,3 & 5,31 & 1,06 & 1,00 \\
+58,6 & 10,61 & 2,12 & 2,01 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+$\tau$ dan $L$ naik \textbf{linear} terhadap $I$, sesuai rumus Bagian~3.3. Secara fisis, rotor yang lebih berat butuh waktu lebih lama mengumpulkan momentum sudut dari torsi netto yang sama. Nilai $t_{63}$ numerik sekitar 5\% lebih kecil daripada $\tau$ analitik. Ada dua penyebab yang mungkin: (a) $\tau$ adalah laju mendekati keadaan tunak (linearisasi di dekat $\wss$), sedangkan di awal gerak, jauh dari tunak, torsi netto lebih besar daripada ekstrapolasi linear; (b) $t_{63}$ numerik dihitung dengan gesek aktif, sedangkan $\tau$ analitik tanpa gesek, dan gesek menggeser titik tunak ke $\wss$ yang lebih rendah. Kedua kontribusi belum dipisahkan; memisahkannya (mengulang $t_{63}$ tanpa gesek) dicatat sebagai pekerjaan lanjutan. Kecepatan tunak hampir tidak berubah (\SI{33.7}{rad/s}), karena keadaan tunak ditentukan keseimbangan torsi, bukan inersia.
+
+\subsection{Variasi jari-jari putar}\label{sec:radius}
+\begin{table}[t]
+\centering\small
+\caption{Pengaruh jari-jari putar ($S$ dan $I$ tetap)}\label{tab:radius}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$R$ (cm) & $L$ (m) & $\tau$ (s) & $t_{63}$ (s) & $\wss$ (rad/s) \\
+\midrule
+3,0 & 11,83 & 2,37 & 2,21 & 48,9 \\
+4,48 & 5,31 & 1,06 & 1,00 & 33,7 \\
+6,0 & 2,96 & 0,59 & 0,55 & 25,5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+$L$ turun sebanding $1/R^2$. Pada $R$ lebih besar, lengan momen dan peredaman aerodinamik ($\propto R^2$) lebih besar, sedangkan $\wss\approx U/(KR)$ justru turun. Catatan: pada rotor nyata, memperbesar $R$ juga menaikkan $I$, sehingga variasi ini adalah analisis sensitivitas terpisah, bukan prediksi satu rancangan.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig/variasi.png}
+\caption{Respons $\omega(t)$ pada $U=\SI{5}{m/s}$: (a) variasi momen inersia, (b) variasi jari-jari putar.}\label{fig:variasi}
+\end{figure*}
+
+\subsection{Respons asimetris: angin naik dan turun}
+Angin diubah mendadak $3\to\SI{8}{m/s}$, lalu $8\to\SI{3}{m/s}$. Respons ternormalisasi mencapai 63,2\% dalam \SI{0.65}{s} saat angin naik dan \SI{1.95}{s} saat angin turun, sekitar tiga kali lebih lambat.
+
+\textbf{Sebagian besar asimetri ini berasal dari $\tau=L/U$.} Konstanta waktu bergantung pada kecepatan angin \emph{akhir}: dengan $L=\SI{5.31}{m}$, $\tau=\SI{0.66}{s}$ untuk $U$ akhir \SI{8}{m/s} dan $\tau=\SI{1.77}{s}$ untuk $U$ akhir \SI{3}{m/s} (rasio $\approx2{,}7$). Hasil numerik (rasio 3,0) mendekati angka ini. Secara fisis, peredaman aerodinamik rotor sebanding dengan $U$; pada angin kuat rotor ``terikat'' kuat ke angin sehingga cepat mengikuti, sedangkan pada angin lemah ikatan itu longgar dan rotor lambat melepas momentum sudutnya.
+
+Sisa selisih (3,0 dibanding 2,7) berasal dari nonlinearitas \emph{drag} kuadratik dan gesek yang tidak tercakup linearisasi $\tau$: saat angin naik, rotor yang masih lambat menerima torsi besar karena selisih kecepatan relatif besar; saat angin turun, torsi yang memperlambat rotor mengecil seiring rotor mendekati kecepatan tunak baru. Efek ini sejalan dengan \emph{overspeeding} yang dibahas dalam literatur: anemometer cup lebih cepat menanggapi percepatan angin daripada perlambatannya (Wyngaard, dirangkum di \cite{pindado2012}). Akibatnya, pada angin turbulen rata-rata kecepatan yang terbaca cenderung sedikit melebihi nilai sebenarnya.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig/gust.png}
+\caption{Respons ternormalisasi terhadap lonjakan angin $3\to\SI{8}{m/s}$ dan penurunan $8\to\SI{3}{m/s}$.}\label{fig:gust}
+\end{figure}
+
+\subsection{Gesekan: estimasi, \emph{threshold}, dan bias}\label{sec:gesek}
+Nilai gesek bearing tidak ditemukan untuk rotor ini pada sumber yang terbaca. Pindado dkk.\ menyatakan offset $B$ pada fungsi transfer $U=Af+B$ terutama berasal dari gesek \cite{pindado2012}. Maka $f_0$ diestimasi dengan syarat: regresi linear $U$ terhadap $f$ dari simulasi pada 13 titik 4--\SI{16}{m/s} (prosedur MEASNET yang dipakai di \cite{pindado2012}) menghasilkan offset sama dengan $B=\SI{0.32}{m/s}$. Hasilnya $f_0=\SI{5.03e-5}{N\,m}$, dengan slope regresi \SI{0.0791}{m/s} per Hz (tanpa gesek: \num{0.0805}) dan $\Umin=\SI{1.07}{m/s}$. Karena sebagian offset bisa berasal dari efek aerodinamik, nilai ini adalah \textbf{batas atas} gesekan; \emph{threshold} nyata kemungkinan lebih rendah.
+
+Sensitivitas terhadap $f_0$ (bias $=U_{\text{ukur}}-U$, dengan $U_{\text{ukur}}=KR\wss$):
+
+\begin{table}[t]
+\centering\small
+\caption{Pengaruh gesek Coulomb}\label{tab:gesek}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+$f_0$ (N\,m) & $\Umin$ & Bias 1 m/s & Bias 5 m/s \\
+\midrule
+$0{,}5\times$ (\num{2.51e-5}) & 0,76 & $-0{,}60$ & $-0{,}13$ \\
+$1\times$ (\num{5.03e-5}) & 1,07 & $-1{,}00^{*}$ & $-0{,}26$ \\
+$2\times$ (\num{1.01e-4}) & 1,52 & $-1{,}00^{*}$ & $-0{,}51$ \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $\Umin$ dan bias dalam m/s; $^{*}$rotor diam.}
+\end{tabular}
+\end{table}
+
+Bias selalu negatif (pembacaan terlalu rendah) dan paling besar pada angin lemah. Di bawah $\Umin$ pembacaan nol, bukan hanya meleset. Bias 5\% pada \SI{5}{m/s} menunjukkan bahwa estimasi batas atas ini murah hati: literatur menyebut gesek biasanya dapat diabaikan di atas sekitar \SI{1}{m/s} \cite{pindado2012}, jadi gesek nyata hampir pasti lebih kecil.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig/bias.png}
+\caption{Bias pembacaan ($U_{\text{ukur}}-U$) terhadap kecepatan angin untuk tiga nilai gesek Coulomb.}\label{fig:bias}
+\end{figure}
+
+% =====================================================
+\section{Kaitan Instrumentasi}
+\medskip\noindent\textbf{Rantai pengukuran.} Angin $U\to$ torsi $\to\omega$ rotor $\to$ sensor pulsa (11 pulsa/putaran) $\to$ pencacah $\to U=Af+B$. Pada $U=\SI{5}{m/s}$ rotor berputar \SI{5.65}{putaran/s} sehingga frekuensi pulsa sekitar \SI{62}{Hz}.
+
+\medskip\noindent\textbf{Resolusi pencacah.} Jika pulsa dicacah selama waktu gerbang $T_g$, resolusi minimum satu pulsa adalah $\Delta U=A/T_g$:
+
+\begin{table}[t]
+\centering\small
+\caption{Resolusi kecepatan angin menurut waktu gerbang}\label{tab:res}
+\begin{tabular}{@{}cc@{}}
+\toprule
+$T_g$ (s) & $\Delta U$ (m/s) \\
+\midrule
+0,25 & 0,32 \\
+0,5 & 0,16 \\
+1 & 0,080 \\
+3 & 0,027 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ada tawar-menawar: gerbang panjang menambah resolusi tetapi menghaluskan perubahan angin. Rotor sendiri sudah berfungsi sebagai penyaring lolos rendah dengan $\tau=L/U$, yaitu \SI{1.06}{s} pada \SI{5}{m/s} dan \SI{2.65}{s} pada \SI{2}{m/s}. Memilih $T_g$ jauh di bawah $\tau$ tidak menambah informasi dinamis, hanya memperburuk resolusi. Sebaliknya, $T_g$ jauh di atas $\tau$ mengaburkan lonjakan angin.
+
+\medskip\noindent\textbf{Bias dan \emph{threshold}.} Gesek bearing menaikkan batas bawah rentang ukur ($\Umin$) dan menggeser pembacaan ke bawah pada angin lemah, sehingga sensor sebaiknya dikalibrasi dengan offset $B$ dan rentang kerjanya dinyatakan dengan batas bawah.
+
+\medskip\noindent\textbf{Batas penerapan.} Model tidak mencakup turbulensi, angin miring (\emph{tilt}), pengaruh suhu pada gesek, dan efek bayangan antar mangkuk yang menurut \cite{pindado2012} dapat menggeser faktor anemometer secara nyata.
+
+% =====================================================
+\section{Keterbatasan}\label{sec:batasan}
+\begin{enumerate}
+\item $c_{d1}$ diasumsikan (1,4). Karena $L\propto1/\sqrt{c_{d1}c_{d2}}$ dan $c_{d2}=0{,}268\,c_{d1}$, maka $L\propto1/c_{d1}$; jika $c_{d1}$ sebenarnya 1,0 atau 1,8, $L$ menjadi sekitar \SI{7.4}{m} atau \SI{4.1}{m}. Mengganti $c_{d1}$ dengan data terukur adalah perbaikan paling penting.
+\item Model dua mangkuk, bukan tiga mangkuk dengan sudut rotor $\theta$ seperti model Ramachandran dan Kondo di \cite{pindado2012}; faktor geometri tiga mangkuk tidak masuk.
+\item Gesek adalah batas atas dan hanya Coulomb. Catatan pada tabel sumber \cite{dahlberg} menyebut data kalibrasi ini diperlakukan tanpa gesek, sehingga offset $B$ tidak pasti seluruhnya dari gesek.
+\item Belum ada validasi dinamis terhadap data uji \emph{gust} anemometer nyata.
+\item $I$ dan $R$ divariasikan terpisah, padahal pada rotor nyata keduanya berkaitan.
+\item Selisih $t_{63}$ numerik terhadap $\tau$ analitik (Bagian~\ref{sec:inersia}) belum dipisahkan antara efek nonlinearitas dan efek gesek.
+\end{enumerate}
+
+% =====================================================
+\section{Kesimpulan}
+\begin{enumerate}
+\item Dinamika rotor tanpa gesek memiliki solusi tertutup (persamaan Riccati) dengan konstanta jarak $L=I/(2\rho SR^2\sqrt{c_{d1}c_{d2}})$, yang bernilai sekitar \SI{5.3}{m} untuk Thies Compact. Respons melambat pada angin lemah karena $\tau=L/U$.
+\item Solver numerik terverifikasi: galat relatif \num{1.9e-10} terhadap solusi analitik dan orde RK4 terukur sekitar 4.
+\item $L$ naik linear terhadap $I$ dan turun sebanding $1/R^2$; kecepatan tunak ditentukan keseimbangan torsi ($\wss=U/(KR)$).
+\item Respons terhadap kenaikan angin sekitar tiga kali lebih cepat daripada penurunan (\SI{0.65}{s} lawan \SI{1.95}{s}), sebagian besar karena $\tau\propto1/U$.
+\item Gesek menimbulkan \emph{threshold} (batas atas \SI{1.07}{m/s}) dan bias negatif yang membesar pada angin lemah; resolusi dan waktu gerbang pencacah sebaiknya dipilih relatif terhadap $\tau$.
+\end{enumerate}
+
+% =====================================================
+\begin{thebibliography}{9}\small
+\bibitem{pindado2012} S.~Pindado, J.~P\'erez, and S.~Avila-S\'anchez, ``On Cup Anemometer Rotor Aerodynamics,'' \emph{Sensors}, vol.~12, no.~5, pp.~6198--6217, 2012. doi:10.3390/s120506198.
+\bibitem{dahlberg} J.-\AA.~Dahlberg, T.~F.~Pedersen, and P.~Busche, \emph{ACCUWIND: Methods for Classification of Cup Anemometers}, Ris{\o}-R-1555(EN), Ris{\o} National Laboratory, Denmark, 2006. (Tabel rotor Thies Compact dan prosedur pengukuran inersia dan gesek.)
+\bibitem{pindado2014} S.~Pindado, J.~Cubas, and F.~Sorribes-Palmer, ``The Cup Anemometer, a Fundamental Meteorological Instrument for the Wind Energy Industry. Research at the IDR/UPM Institute,'' \emph{Sensors}, vol.~14, no.~11, pp.~21418--21452, 2014. (Bentuk torsi gesek $B_0+B_1\omega+B_2\omega^2$.)
+\end{thebibliography}
+
+% =====================================================
+\appendix
+\section{Bahan Tanya Jawab}
+\begin{enumerate}
+\item \textbf{Mengapa mangkuk cekung mendapat \emph{drag} lebih besar?} Bentuk cekung menahan aliran sehingga koefisien \emph{drag} tinggi ($c_{d1}$), sedangkan sisi cembung mengalirkan udara ($c_{d2}$ lebih kecil). Selisih gaya inilah yang menjadi torsi.
+\item \textbf{Dari mana $K=\num{3.144}$?} Dari kalibrasi: $K=AN_p/(2\pi R)$ dengan $A=\SI{0.0805}{m/s}$ per Hz, $N_p=11$, $R=\SI{0.0448}{m}$.
+\item \textbf{Mengapa solusinya Riccati dan bukan eksponensial sederhana?} \emph{Drag} kuadratik membuat suku $\omega^2$ muncul; kasus linear memang eksponensial murni.
+\item \textbf{Mengapa $L$ tidak bergantung $U$?} $\tau\propto1/U$ karena peredaman aerodinamik $\propto U$; maka $U\tau$ konstan.
+\item \textbf{Mengapa respons naik lebih cepat daripada turun?} Terutama karena $\tau=L/U$: $U$ akhir \SI{8}{m/s} memberi $\tau\approx\SI{0.66}{s}$, $U$ akhir \SI{3}{m/s} memberi $\tau\approx\SI{1.77}{s}$. Nonlinearitas \emph{drag} kuadratik menambah sisanya.
+\item \textbf{Mengapa $\wss$ \SI{35.49}{rad/s} di Bagian~3 tetapi \SI{33.7}{rad/s} di Bagian~6?} Bagian~3 tanpa gesek (pembanding analitik); Bagian~6 dengan gesek aktif, selisih $\approx5\%$ sama dengan bias di Tabel~\ref{tab:gesek}.
+\item \textbf{Apa yang belum tervalidasi?} $c_{d1}$, nilai gesek nyata, dan respons dinamis terhadap data \emph{gust}.
+\item \textbf{Apa yang dilakukan AI dan apa yang dikerjakan sendiri?} Lihat Lampiran~\ref{app:ai}.
+\end{enumerate}
+
+\section{Pemetaan Rubrik dan Penggunaan AI}\label{app:ai}
+\begin{center}\small
+\begin{tabular}{@{}p{0.42\columnwidth}p{0.48\columnwidth}@{}}
+\toprule
+Kriteria & Letak di paper \\
+\midrule
+A. Rumusan kasus dan sumber & Bagian 1, 2, Pustaka \\
+B. Model fisika dan penurunan & Bagian 3 (termasuk Gambar~\ref{fig:fbd}) \\
+C. Python dan keterulangan & Bagian 4, \texttt{anemometer.py}, \texttt{README.md} \\
+D. Verifikasi dan batas validasi & Bagian 5 \\
+E. Eksperimen numerik & Bagian 6 \\
+F. Kaitan instrumentasi & Bagian 7 \\
+G. Laporan dan komunikasi & Seluruh dokumen, slide presentasi \\
+H. Penguasaan individu & Lampiran A (dikerjakan penulis) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\medskip\noindent\textbf{Penggunaan AI.} Asisten AI (Claude) dipakai untuk mencari sumber, mengambil parameter dari dokumen sumber, menulis kode simulasi, dan menyusun serta merevisi draf paper. Yang diperiksa dan dikuasai penulis sendiri: kebenaran angka pada Tabel~\ref{tab:param} terhadap sumber aslinya, penurunan pada Bagian~3, serta interpretasi hasil. Riwayat percakapan disimpan sebagai bukti proses.
+
+\end{document}
